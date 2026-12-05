@@ -4,46 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nuages de points</title>
-<script>
-/* ===========================================================================
-   THE ONLY TWO THINGS YOU HAVE TO FILL IN.
 
-   Leave both as null and the study runs in pilot mode: you pick a version,
-   and your accuracy is reported at the end. That is what you want for
-   testing. Fill them in when you are ready to collect real data.
+<!-- Settings live in config.js so they can be edited in GitHub's web editor.
+     Everything else in this file is generated; do not hand-edit it. -->
+<script src="config.js"></script>
 
-   1. DATAPIPE_ID
-      jsPsych runs in the participant's browser and cannot save a file to you.
-      DataPipe writes it into an OSF project instead.
-        - make an account at https://osf.io, create a project, add a component,
-          make the component PUBLIC
-        - OSF: Settings -> Personal access tokens -> create one (osf.full_write)
-        - go to https://pipe.jspsych.org, sign in, New experiment
-        - paste the OSF token and the component ID
-        - turn ON "Enable data collection"
-        - set "Number of conditions" to 4   <- this assigns your four versions
-          evenly across participants; do not skip it
-        - copy the experiment ID it gives you into the line below
-
-   2. PROLIFIC_COMPLETION_URL
-      On your Prolific study page choose "I'll redirect them using a URL".
-      Prolific shows you a link ending in ?cc=SOMETHING. Paste it below.
-      Without it, people cannot be marked as having completed.
-
-   Then, in Prolific, set the study URL to this page plus the three IDs:
-
-     https://YOURNAME.github.io/REPO/?PROLIFIC_PID={{%PROLIFIC_PID%}}&STUDY_ID={{%STUDY_ID%}}&SESSION_ID={{%SESSION_ID%}}
-
-   =========================================================================== */
-window.STUDY_CONFIG = {
-  DATAPIPE_ID: null,              // e.g. "a1B2c3D4e5F6"
-  PROLIFIC_COMPLETION_URL: null,  // e.g. "https://app.prolific.com/submissions/complete?cc=ABCD1234"
-
-  // timings, if you ever want to change them
-  FIX_MS:   600,
-  ARRAY_MS: 2000,
-};
-</script>
 <style>
 /*!*************************************************************************************************************!*\
   !*** css ../../node_modules/css-loader/dist/cjs.js!../../node_modules/@fontsource/open-sans/400-italic.css ***!
