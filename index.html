@@ -613,6 +613,19 @@
                     color:#141414; }
     .instructions h2 { margin-top:0; text-align:center; }
     .instructions table { margin-left:auto; margin-right:auto; }
+    /* The Prolific completion code: large, selectable, unmistakable. A
+       participant who cannot read it back cannot be paid. */
+    .code-label { margin:22px 0 6px; font-weight:600; text-align:center; }
+    .code-box { margin:0 auto; max-width:420px; text-align:center;
+                font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+                font-size:clamp(22px,3vw,34px); font-weight:700;
+                letter-spacing:.14em; color:#141414;
+                background:#EEF3FA; border:2px solid #B9CCE4;
+                border-radius:10px; padding:14px 18px;
+                user-select:all; }
+    .code-help { margin:10px auto 0; max-width:520px; text-align:center;
+                 font-size:clamp(13px,1.1vw,15px); color:#444B55; }
+
     .chip { display:inline-block; width:46px; height:26px; border-radius:4px;
             vertical-align:middle; margin:0 6px; }
 
@@ -840,6 +853,7 @@ const CONFIG = Object.assign({
   // Where Prolific sends people when they finish. Prolific gives you this
   // on the study page; it looks like https://app.prolific.com/submissions/complete?cc=XXXXXXXX
   PROLIFIC_COMPLETION_URL: null,
+  PROLIFIC_COMPLETION_CODE: null,   // optional; read from the URL's cc= if unset
 
 // Anything set in window.STUDY_CONFIG wins. The single-file build puts that
 // block at the very top of the page so the two values you must fill in are
@@ -900,6 +914,10 @@ const TXT = {
              + "m\u00eame fa\u00e7on.",
   break_btn:   "Continuer",
 
+  end_code_label: "Votre code de validation Prolific\u00a0:",
+  end_code_help: "Notez ce code. Si vous n'\u00eates pas redirig\u00e9(e) "
+               + "automatiquement, saisissez-le sur Prolific pour valider "
+               + "votre participation et \u00eatre r\u00e9mun\u00e9r\u00e9(e).",
   end_title: "Termin\u00e9",
   end_body:  "Merci. Cliquez ci-dessous pour revenir sur Prolific et valider "
            + "votre participation.",
@@ -1343,11 +1361,25 @@ async function main() {
   const jsPsych = initJsPsych({
     display_element: JSPSYCH_HOST,
     on_finish: () => {
+      // The debrief summary - accuracy by condition and a link to download
+      // the raw CSV - is a DEVELOPER screen and now requires ?debug=1.
+      //
+      // It used to appear whenever PROLIFIC_COMPLETION_URL was unset, which
+      // meant a participant could see their own results and take the data
+      // away with them. Two problems: it tells them what the study was
+      // measuring, which contaminates anyone who discusses it afterwards,
+      // and it hands them a file containing their own Prolific ID. Tying it
+      // to an explicit flag means forgetting a setting can no longer expose
+      // it.
+      if (params.get("debug") === "1") {
+        showSummary(jsPsych);
+        return;
+      }
       if (CONFIG.PROLIFIC_COMPLETION_URL) {
         window.location = CONFIG.PROLIFIC_COMPLETION_URL;
-      } else {
-        showSummary(jsPsych);            // piloting: report what happened
       }
+      // With no completion URL and no debug flag the participant simply stays
+      // on the thank-you screen, which is the safe failure.
     },
   });
 
@@ -1639,10 +1671,28 @@ async function main() {
     });
   }
 
+  /* The completion code is shown as well as the redirect, not instead of it.
+     A redirect can fail - a blocked pop-up, a closed tab, a browser that
+     drops the navigation - and a participant with no code has no way to be
+     paid. The code is read from PROLIFIC_COMPLETION_CODE if set, otherwise
+     from the cc= parameter of the completion URL, so there is nothing extra
+     to configure. */
+  const completionCode = (() => {
+    if (CONFIG.PROLIFIC_COMPLETION_CODE) return CONFIG.PROLIFIC_COMPLETION_CODE;
+    const u = CONFIG.PROLIFIC_COMPLETION_URL;
+    if (!u) return null;
+    const m = /[?&]cc=([^&#]+)/.exec(u);
+    return m ? decodeURIComponent(m[1]) : null;
+  })();
+
   timeline.push({
     type: jsPsychHtmlButtonResponse,
     stimulus: `<div class="instructions"><h2>${TXT.end_title}</h2>
-      <p>${TXT.end_body}</p></div>`,
+      <p>${TXT.end_body}</p>
+      ${completionCode ? `
+        <p class="code-label">${TXT.end_code_label}</p>
+        <p class="code-box">${completionCode}</p>
+        <p class="code-help">${TXT.end_code_help}</p>` : ""}</div>`,
     choices: [TXT.end_btn],
     data: { task: "end" },
   });
