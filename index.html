@@ -1548,6 +1548,81 @@ async function main() {
     },
   });
 
+  /* Per-participant summary, computed in the browser and stamped onto every
+     row before the data is saved.
+
+     Without this, the numbers that actually answer the research question -
+     accuracy by contrast, and how often the high-contrast trial was named as
+     the better one - exist only as something to be recomputed from 199 rows
+     of raw log, per participant, before anyone can compare two people. With
+     it, every saved file carries them, the Drive folder is readable without
+     tooling, and a cross-participant table is one row per file.
+
+     addProperties applies retroactively as well as forward in jsPsych 7, so
+     this reaches the consent and demographics rows too and each row of the
+     export is a complete record of the session. */
+  timeline.push({
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: "", choices: "NO_KEYS", trial_duration: 0,
+    data: { task: "summary" },
+    on_finish: () => {
+      const dots = jsPsych.data.get().filter({ task: "dots" }).values();
+      const fc = jsPsych.data.get().filter({ task: "forced_choice" }).values();
+      const exp = dots.filter(d => d.kind === "experimental");
+      const rate = rs => rs.length
+        ? Math.round(1e4 * rs.filter(r => r.correct).length / rs.length) / 1e4
+        : "";
+      const hi = exp.filter(d => d.contrast === "high");
+      const lo = exp.filter(d => d.contrast === "low");
+      const accHi = rate(hi), accLo = rate(lo);
+
+      const fcExp = fc.filter(f => f.kind === "experimental");
+      const propHigh = rs => rs.length
+        ? Math.round(1e4 * rs.filter(f => f.chose_contrast === "high").length
+                     / rs.length) / 1e4
+        : "";
+      const warm = fc.filter(f => f.kind === "warmup");
+      const warmOK = warm.filter(f => f.chose_level === "filler_easy").length;
+      const nHigh = fcExp.filter(f => f.chose_contrast === "high").length;
+      const med = xs => {
+        const v = xs.filter(x => x != null).sort((a, b) => a - b);
+        return v.length ? v[Math.floor(v.length / 2)] : "";
+      };
+
+      jsPsych.data.addProperties({
+        // numerosity task
+        sum_n_trials: dots.length,
+        sum_n_trials_exp: exp.length,
+        sum_acc_overall: rate(exp),
+        sum_acc_high: accHi,
+        sum_acc_low: accLo,
+        sum_acc_diff: (accHi === "" || accLo === "") ? ""
+          : Math.round(1e4 * (accHi - accLo)) / 1e4,
+        // the confidence measure: how often the high-contrast trial was named
+        sum_n_fc_exp: fcExp.length,
+        sum_n_chose_high: nHigh,
+        sum_prop_chose_high: propHigh(fcExp),
+        sum_prop_chose_high_p1: propHigh(
+          fcExp.filter(f => f.phase === "test1")),
+        sum_prop_chose_high_p2: propHigh(
+          fcExp.filter(f => f.phase === "test2")),
+        // instruction check
+        sum_warmup_passed: warmOK,
+        sum_warmup_total: warm.length,
+        // timing
+        sum_median_rt_dots: med(dots.map(d => d.rt)),
+        sum_median_rt_fc: med(fc.map(f => f.rt)),
+        // Flags, not filters: recorded so the exclusion rule stays in the
+        // preregistration rather than being silently applied here.
+        sum_flag_incomplete: dots.length < 48,
+        sum_flag_warmup_failed: warm.length > 0 && warmOK < warm.length,
+        sum_flag_acc_below_55: exp.length > 0 && rate(exp) < 0.55,
+        sum_flag_no_conf_variability:
+          fcExp.length > 0 && (nHigh === 0 || nHigh === fcExp.length),
+      });
+    },
+  });
+
   if (CONFIG.DATAPIPE_ID) {
     timeline.push({
       type: jsPsychPipe,
