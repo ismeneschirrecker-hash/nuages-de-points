@@ -1734,6 +1734,14 @@ async function main() {
     },
   });
 
+  // ?endpreview=CODE shows the completion screen on its own, so the thing a
+  // participant sees last can be checked without sitting through 48 trials.
+  // Nothing is saved on this path - the DataPipe trial is not in the timeline.
+  if (params.get("endpreview")) {
+    jsPsych.run([timeline[timeline.length - 1]]);
+    return;
+  }
+
   jsPsych.run(timeline);
 }
 
