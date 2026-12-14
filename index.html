@@ -623,7 +623,7 @@
                 background:#EEF3FA; border:2px solid #B9CCE4;
                 border-radius:10px; padding:14px 18px;
                 user-select:all; }
-    .code-help { margin:10px auto 0; max-width:520px; text-align:center;
+    .code-help { margin:10px auto 26px; max-width:520px; text-align:center;
                  font-size:clamp(13px,1.1vw,15px); color:#444B55; }
 
     .chip { display:inline-block; width:46px; height:26px; border-radius:4px;
@@ -1695,6 +1695,14 @@ async function main() {
     // so the completion screen can be checked before anyone is recruited.
     const pv = params.get("endpreview");
     if (pv && pv !== "1") return pv;
+    // ?cc=CODE in the study URL. Prolific is given a URL anyway (it has to
+    // carry PROLIFIC_PID), so putting the code there means nothing has to be
+    // edited in this file to go live. The code is public by design - it is
+    // printed on screen for every participant - and Prolific validates
+    // submissions against its own record, so reading it from the URL gives
+    // a participant nothing they do not already have.
+    const cc = params.get("cc");
+    if (cc) return cc;
     if (CONFIG.PROLIFIC_COMPLETION_CODE) return CONFIG.PROLIFIC_COMPLETION_CODE;
     const u = CONFIG.PROLIFIC_COMPLETION_URL;
     if (!u) return null;
@@ -1714,7 +1722,8 @@ async function main() {
     // Loud in the console, silent to the participant: a half-written warning
     // on screen would be worse than none.
     console.error("[nuages-de-points] No Prolific completion code configured. "
-      + "Set PROLIFIC_COMPLETION_CODE in config.js before recruiting - "
+      + "Add ?cc=CODE to the study URL, or set PROLIFIC_COMPLETION_CODE "
+      + "in config.js, before recruiting - "
       + "participants cannot validate their submission without it.");
   }
 
