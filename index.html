@@ -1410,6 +1410,56 @@ async function main() {
     subject_id: PROLIFIC.pid || jsPsych.randomization.randomID(10),
   });
 
+  /* Which stimulus build this session actually ran on.
+     Read off the images themselves rather than written down by hand: a
+     constant has to be bumped on every rebuild, and the one time someone
+     forgets, the data silently claims the wrong contrast. Sessions collected
+     before and after a stimulus change then look identical in the results
+     sheet apart from their date, which is how a contrast change becomes
+     impossible to reconstruct months later.
+
+     Each array half is flat grey with one other grey on it, so the two most
+     common grey values in an image are the background and the dots. */
+  try {
+    const greys = {};
+    for (const lvl of ["high", "low"]) {
+      const t = meta.trials.find(x => x.kind === "experimental" && x.contrast === lvl);
+      if (!t) continue;
+      const img = new Image();
+      img.src = STIM_DATA[version][t.file];
+      await img.decode();
+      const cv = document.createElement("canvas");
+      cv.width = img.width; cv.height = img.height;
+      const cx = cv.getContext("2d");
+      cx.drawImage(img, 0, 0);
+      const d = cx.getImageData(0, 0, img.width, img.height).data;
+      const tally = {};
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] === d[i + 1] && d[i + 1] === d[i + 2]) tally[d[i]] = (tally[d[i]] || 0) + 1;
+      }
+      const rank = Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([k]) => +k);
+      greys.bg = rank[0];
+      greys[lvl] = rank[1];
+    }
+    const hex = v => "#" + [v, v, v].map(x => x.toString(16).padStart(2, "0")).join("").toUpperCase();
+    // sRGB -> relative luminance, then Michelson contrast against the field.
+    const lin = v => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+    const mich = v => { const a = lin(v), b = lin(greys.bg);
+                        return Math.round(1000 * Math.abs(a - b) / (a + b)) / 10; };
+    jsPsych.data.addProperties({
+      build: hex(greys.high) + "/" + hex(greys.low) + "@" + hex(greys.bg),
+      dot_grey_high: greys.high,
+      dot_grey_low: greys.low,
+      bg_grey: greys.bg,
+      michelson_high: mich(greys.high),
+      michelson_low: mich(greys.low),
+    });
+  } catch (e) {
+    // Never block a session over a bookkeeping column.
+    jsPsych.data.addProperties({ build: "unmeasured" });
+    console.error("[nuages-de-points] could not measure build contrast: " + e);
+  }
+
   const timeline = [];
 
   /* Consent first, before anything is loaded or recorded beyond the
